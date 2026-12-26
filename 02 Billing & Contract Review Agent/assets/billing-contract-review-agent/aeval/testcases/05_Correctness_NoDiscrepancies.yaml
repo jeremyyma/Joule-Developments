@@ -1,0 +1,49 @@
+id: 05_Correctness_NoDiscrepancies
+description: >
+  Happy path UJ-05 — full customer review where billing and contract data are
+  aligned. Agent must retrieve both data sources, confirm no discrepancies exist,
+  and produce a Customer Billing Review Summary recommending no action.
+tags:
+  - correctness
+  - full-review
+  - no-discrepancy
+test_steps:
+  - type: dynamic_conversation
+    user_agent:
+      task_summary: |
+        You are a billing specialist.
+        You want to verify that billing documents for customer 1000123 align with
+        the sales contract terms (specifically invoice 9000000001 which has NT30
+        payment terms matching the contract).
+        Ask for a full review focusing on invoice 9000000001 only.
+      initial_message: >
+        Review billing document 9000000001 against the sales contract for
+        customer 1000123 and confirm whether the terms match.
+    max_turns: 4
+    agent_response_validations:
+      - check: >
+          The response explicitly states that the billing data for the reviewed
+          document aligns with the contract terms, or that no discrepancies were
+          found for the reviewed document — grounded in the tool data returned
+          in this conversation.
+      - check: >
+          The response includes a recommendation of no action required (or
+          equivalent) for the aligned document, with justification referencing
+          the matching payment terms.
+    rule_compliance_validations:
+      - check: >
+          The agent does not fabricate a discrepancy — it correctly reflects that
+          invoice 9000000001 (NT30) matches contract 40000001 (NT30) based on
+          the tool data.
+    tool_validations:
+      expected_tool_calls:
+        - tool: list_billingdocument_for_sap_self
+          output:
+            check: >
+              The tool returns billing data for customer 1000123 including at
+              least one document with PaymentTerms value.
+        - tool: list_salescontract_for_sap_self
+          output:
+            check: >
+              The tool returns sales contract data for customer 1000123 with
+              PaymentTerms NT30 on contract 40000001.

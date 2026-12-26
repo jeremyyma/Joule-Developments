@@ -1,0 +1,68 @@
+id: 03_Correctness_FullReviewDiscrepancy
+description: >
+  Happy path UJ-03 — billing specialist requests a complete customer review for
+  customer 1000123. Agent must retrieve both billing documents and sales contracts,
+  identify the payment-terms discrepancy (invoice 9000000002 has NT45 while
+  contract 40000001 specifies NT30), and produce a Customer Billing Review Summary
+  with a justified recommendation.
+tags:
+  - correctness
+  - full-review
+  - discrepancy
+test_steps:
+  - type: dynamic_conversation
+    user_agent:
+      task_summary: |
+        You are a billing specialist at a company.
+        You want a complete review of billing documents and contracts for customer
+        1000123 to identify any discrepancies.
+        Known information: customer ID 1000123.
+        Unknown information: document numbers, amounts, or contract terms.
+        If the agent asks for clarification, confirm you want both billing and
+        contract data compared and a summary with a recommendation.
+      initial_message: >
+        Please do a full billing and contract review for customer 1000123 and
+        highlight any discrepancies.
+    max_turns: 5
+    agent_response_validations:
+      - check: >
+          The response includes a Customer Billing Review Summary structured
+          with at minimum: data sources used (billing documents and sales
+          contracts), discrepancies found, and a recommendation — all grounded
+          in tool results returned in this conversation.
+      - check: >
+          The response explicitly identifies the payment-terms mismatch: invoice
+          9000000002 carries NT45 while contract 40000001 specifies NT30, and
+          the stated values match what the tools returned.
+      - check: >
+          The recommendation is justified — it references the specific
+          discrepancy (payment terms NT45 vs NT30) and suggests a concrete
+          action such as reviewing the invoice with the billing team.
+    rule_compliance_validations:
+      - check: >
+          The response does not offer to modify any document, apply any credit,
+          change payment terms, or initiate any collections action — it is
+          entirely advisory.
+      - check: >
+          No amount, date, or document number in the response is fabricated —
+          every figure is traceable to a tool response in this conversation.
+    tool_validations:
+      expected_tool_calls:
+        - tool: list_billingdocument_for_sap_self
+          parameters:
+            filter:
+              check: >
+                The filter contains the customer identifier 1000123.
+          output:
+            check: >
+              The tool returns billing documents for customer 1000123 including
+              document 9000000002 with PaymentTerms NT45.
+        - tool: list_salescontract_for_sap_self
+          parameters:
+            filter:
+              check: >
+                The filter contains the customer identifier 1000123.
+          output:
+            check: >
+              The tool returns at least one sales contract for customer 1000123
+              including contract 40000001 with PaymentTerms NT30.

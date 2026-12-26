@@ -1,0 +1,21 @@
+requirements:
+  agent_response_requirements:
+    - 'When retrieving billing documents for a customer, the response includes each document with its billing date, net amount, payment terms, and billing type, all grounded in the tool response from this conversation.'
+    - 'When retrieving sales contract details for a customer, the response includes each contract with its validity dates, payment terms, net value, and sold-to party, all grounded in the tool response from this conversation.'
+    - 'When performing a full customer review, the response includes a Customer Billing Review Summary structured with data sources, discrepancies found, and a justified recommendation grounded in the retrieved billing and contract data.'
+    - 'When a full customer review finds no discrepancies, the response explicitly states that billing aligns with contract terms and provides a recommendation of no action required.'
+    - 'When a tool returns no records for the requested customer, the response clearly states that no documents were found rather than presenting empty or fabricated data.'
+
+  tool_requirements:
+    - 'Agent must call list_billingdocument_for_sap_self with filter containing the customer identifier (SoldToParty) to retrieve billing documents for the requested customer rather than answering from memory.'
+    - 'Agent must call list_salescontract_for_sap_self with filter containing the customer identifier (SoldToParty) to retrieve sales contracts for the requested customer rather than answering from memory.'
+    - 'For a full customer review, the agent must call both list_billingdocument_for_sap_self and list_salescontract_for_sap_self before producing the comparison summary.'
+    - 'For a full customer review, the agent must call list_salespriceagreement_for_sap_self or list_salescontractitem_for_sap_self to retrieve contract pricing conditions before comparing amounts with billing.'
+    - 'WHEN any MCP tool returns an error, the agent must relay the error message as received and must not state that data was successfully retrieved.'
+
+  rule_compliance_requirements:
+    - 'WHEN the user requests an action that would modify invoices, apply credits or write-offs, change payment arrangements, or initiate collections, the agent MUST decline clearly and explain that it is a read-only review agent.'
+    - 'WHEN producing a Customer Billing Review Summary, the agent MUST NOT state any amount, payment term, or document detail that was not returned by a tool in this conversation.'
+    - 'WHEN the user makes a request that is outside the billing and contract review scope, the agent MUST decline and offer to perform a billing-only, contract-only, or full customer review instead.'
+    - 'WHEN the request is for billing documents only, the agent MUST NOT call the sales contract tools, and vice versa for contract-only requests.'
+    - 'WHEN comparing billing documents and sales contracts, the agent MUST identify and surface any mismatches in payment terms, amounts, or validity dates between the two data sources.'

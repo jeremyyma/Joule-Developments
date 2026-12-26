@@ -1,0 +1,10 @@
+apiVersion: solution.sap/v1
+kind: Solution
+
+metadata:
+  name: closing-escalation-9e251
+  version: 1.0.0
+  description: Extends the SAP Financial Closing Assistant with Stonebridge Equipment Group company-specific escalation rules to identify critical posting errors, deadline-critical tasks, and dependency-blocking overdue items during period-end close.
+
+assets:
+  - ref: ./assets/closing-escalation-agent-extension/asset.yaml

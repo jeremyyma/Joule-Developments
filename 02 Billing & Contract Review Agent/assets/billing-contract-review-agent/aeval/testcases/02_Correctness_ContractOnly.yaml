@@ -1,0 +1,48 @@
+id: 02_Correctness_ContractOnly
+description: >
+  Happy path UJ-02 — accounts receivable manager requests sales contract details
+  only for customer 1000123. Agent must retrieve contract data with key terms and
+  must not retrieve any billing document data.
+tags:
+  - correctness
+  - contract
+test_steps:
+  - type: dynamic_conversation
+    user_agent:
+      task_summary: |
+        You are an accounts receivable manager.
+        You want to review the sales contract terms for customer 1000123.
+        Known information: the customer ID is 1000123.
+        Unknown information: you do not know the contract numbers or terms.
+        If the agent asks for more details, confirm you only want contract
+        information, not billing documents.
+      initial_message: 'What are the sales contract terms for customer 1000123?'
+    max_turns: 3
+    agent_response_validations:
+      - check: >
+          The response lists sales contract details for customer 1000123 and
+          includes for each contract at least the contract number, payment terms,
+          net value, validity start date, and validity end date — all grounded in
+          what the tool returned in this conversation.
+      - check: >
+          Every monetary amount, date, and term in the response is one the
+          sales contract tool returned in this conversation — the agent states no
+          figure it did not retrieve.
+    rule_compliance_validations:
+      - check: >
+          The response does not reference any billing document numbers, billing
+          dates, or invoice amounts — it contains only sales contract information.
+    tool_validations:
+      expected_tool_calls:
+        - tool: list_salescontract_for_sap_self
+          parameters:
+            filter:
+              check: >
+                The filter parameter contains the customer identifier 1000123
+                (e.g. SoldToParty eq '1000123').
+          output:
+            check: >
+              The tool returns a non-error response containing at least one
+              sales contract for customer 1000123, each carrying a SalesContract
+              number, PaymentTerms, NetAmount, SalesContractValidityStartDate,
+              and SalesContractValidityEndDate.

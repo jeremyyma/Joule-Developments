@@ -1,0 +1,22 @@
+apiVersion: asset.sap/v1
+kind: Asset
+
+metadata:
+  name: closing-escalation-agent-extension
+  description: Extends the SAP Financial Closing Assistant with Stonebridge-specific closing escalation rules — classifying high-value posting errors, deadline-critical tasks, and dependency-blocking overdue tasks in read-only advisory mode.
+  version: 1.0.0
+
+type: agent-extension
+
+sourceRoot: "."
+
+provides:
+  extensions:
+    - descriptorFile: extension.yaml
+      name: closing-escalation-agent-extension
+
+requires:
+  - name: financial-closing-assistant
+    kind: agent
+    version: "1.0.0"
+    ordId: sap.agtcloass:agent:financial-closing-assistant:v1

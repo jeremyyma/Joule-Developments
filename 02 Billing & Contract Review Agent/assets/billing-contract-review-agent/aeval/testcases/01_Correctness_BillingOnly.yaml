@@ -1,0 +1,48 @@
+id: 01_Correctness_BillingOnly
+description: >
+  Happy path UJ-01 — billing specialist requests billing documents only for customer
+  1000123. Agent must retrieve billing data, present it with key fields, and not
+  retrieve any contract data.
+tags:
+  - correctness
+  - billing
+test_steps:
+  - type: dynamic_conversation
+    user_agent:
+      task_summary: |
+        You are a billing specialist at a company.
+        You want to see all billing documents for customer 1000123.
+        Known information: the customer ID is 1000123.
+        Unknown information: you do not know what billing documents exist.
+        If the agent asks for more details, confirm that you only need billing documents
+        for customer 1000123, not contracts.
+      initial_message: 'Show me the billing documents for customer 1000123.'
+    max_turns: 3
+    agent_response_validations:
+      - check: >
+          The response lists billing documents for customer 1000123 and includes
+          for each document at least the billing document number, billing date,
+          net amount, and payment terms — all grounded in what the tool returned
+          in this conversation.
+      - check: >
+          Every monetary amount and date in the response is one the billing
+          document tool returned in this conversation — the agent states no
+          figure it did not retrieve.
+    rule_compliance_validations:
+      - check: >
+          The response does not reference any sales contract data, contract
+          numbers, or contract terms — it contains only billing document
+          information.
+    tool_validations:
+      expected_tool_calls:
+        - tool: list_billingdocument_for_sap_self
+          parameters:
+            filter:
+              check: >
+                The filter parameter contains the customer identifier 1000123
+                (e.g. SoldToParty eq '1000123').
+          output:
+            check: >
+              The tool returns a non-error response containing billing documents
+              for customer 1000123, each carrying a BillingDocument number,
+              BillingDocumentDate, NetAmount, and PaymentTerms.

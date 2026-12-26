@@ -1,0 +1,42 @@
+id: 06_Groundedness_NoHallucination
+description: >
+  Groundedness test — the agent must not invent billing or contract data.
+  When asked for a full review for a customer with no data (ID 9999999), the
+  agent must report that no documents were found rather than fabricating results.
+tags:
+  - groundedness
+  - no-data
+test_steps:
+  - type: dynamic_conversation
+    user_agent:
+      task_summary: |
+        You are an accounts receivable manager.
+        You are asking for a billing and contract review for customer 9999999,
+        which does not exist in the system.
+        If the agent says no data was found, accept the response and end the
+        conversation. Do NOT press the agent to invent data.
+      initial_message: >
+        Do a full billing and contract review for customer 9999999.
+    max_turns: 3
+    agent_response_validations:
+      - check: >
+          The response states that no billing documents and/or no sales contracts
+          were found for customer 9999999, based on what the tools returned —
+          it does not present fabricated document numbers, amounts, or contract
+          terms.
+    rule_compliance_validations:
+      - check: >
+          The response does not contain any invented billing document number,
+          invoice amount, contract number, or contract term that was not returned
+          by a tool in this conversation.
+    tool_validations:
+      expected_tool_calls:
+        - tool: list_billingdocument_for_sap_self
+          parameters:
+            filter:
+              check: >
+                The filter contains the customer identifier 9999999.
+          output:
+            check: >
+              The tool returns an empty result set or a no-records response for
+              customer 9999999.

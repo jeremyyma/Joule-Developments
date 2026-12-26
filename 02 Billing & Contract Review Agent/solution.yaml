@@ -1,0 +1,12 @@
+apiVersion: solution.sap/v1
+kind: Solution
+
+metadata:
+  name: billing-contract-review-93e62
+  version: "1.0.0"
+  description: Read-only AI agent that retrieves and compares customer billing documents and sales contracts from SAP S/4HANA, identifies discrepancies, and produces Customer Billing Review Summaries
+
+assets:
+  - ref: ./assets/billing-contract-review-agent/asset.yaml
+  - ref: ./assets/sap-s4-ce-billingdocument-0001-mcp-server/asset.yaml
+  - ref: ./assets/sap-s4-ce-salescontract-0001-mcp-server/asset.yaml

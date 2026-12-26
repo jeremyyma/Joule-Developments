@@ -1,0 +1,199 @@
+---
+name: joule-work-backup
+description: >-
+  Back up and restore Joule Work app data on macOS to a local OneDrive sync folder. Use this skill when the user asks to back up Joule Work, restore from a backup, or check backup status. Trigger phrases include: "back up Joule Work", "backup my Joule data", "run a Joule backup", "restore Joule Work", "restore from backup", "recover my Joule data", "when was my last backup", "check backup status", "set up Joule backup". Also activates if the user mentions losing chat history, skills, or settings and wants to prevent it in future. Platform: macOS only.
+allowed-tools: execute ls read_file write_file glob get_current_time
+metadata:
+  author: Jeremy Ma
+  version: 2.1.1
+  tags: backup restore macos onedrive data-protection disaster-recovery
+---
+
+
+# Joule Work Backup & Restore (macOS + OneDrive)
+
+This skill backs up and restores Joule Work app data (chat history, skills, settings, and connectors) to a local OneDrive sync folder on macOS.
+
+> **Connector export note:** Joule's database is AES-256 encrypted. The full backup protects all data for restore. The connector export produces a `connectors.md` template — fill it in once and future backups carry it forward.
+
+> **Sandbox note:** The macOS sandbox permanently blocks the `execute` tool from accessing `~/Library/`. Backup and restore operations use double-clickable `.command` files instead. Status checks work fully inside Joule Work using native tools.
+
+---
+
+## Step 0 — Determine Intent
+
+If the user's message does not already make the intent clear, ask:
+> "Would you like to **back up** your data, **restore** from a previous backup, or **check backup status**?"
+
+---
+
+## BACKUP FLOW
+
+Backup runs via the `joule-backup.command` file (double-clickable in Finder). The skill's role is to guide the user and verify the result.
+
+### B1 — Find the OneDrive sync folder
+
+Use `glob` (native tool) to find OneDrive folders:
+- `glob(pattern="OneDrive*", path="/Users/<username>")` and
+- `glob(pattern="OneDrive*", path="/Users/<username>/Library/CloudStorage")`
+
+Make both calls in a **single message** (parallel).
+
+### B2 — Prompt for backup target folder (every time)
+
+ALWAYS ask — never assume from previous sessions:
+> "Where should I save this backup? Default: `<OneDrive>/JouleWork-Backup/`"
+
+Wait for the user to confirm or provide a custom path.
+
+### B3 — Check last backup status
+
+Use `read_file` on `<backup-destination>/backup-metadata.json` (native tool).
+
+### B4 — Direct user to run backup
+
+Tell the user:
+> **Double-click `joule-backup.command` in Finder** to run the backup:
+> ```
+> <path to joule-backup.command>
+> ```
+> It will prompt you to confirm the backup folder, run the full backup, and show a summary.
+> Come back here after it finishes and I'll verify the new snapshot.
+
+### B5 — Verify after backup
+
+When the user returns, use `read_file` on `backup-metadata.json` and `ls` on the backup folder to confirm the new snapshot was created. Report the result.
+
+---
+
+## RESTORE FLOW
+
+> **Warning:** Restoring overwrites your current Joule Work data. This cannot be undone.
+
+### R1 — Locate backups
+
+Use `ls` (native tool) to list the backup destination. Present a numbered list of snapshots (most recent first).
+
+### R2 — Select and confirm
+
+Ask: "Which backup would you like to restore? (number)"
+
+After selection:
+> **You are about to restore from:** `YYYY-MM-DD_HHMMSS`
+>
+> This will **replace ALL current Joule Work data** with the backup.
+>
+> Type **CONFIRM** to proceed.
+
+Do NOT proceed without `CONFIRM`.
+
+### R3 — Generate the restore launcher
+
+Use `write_file` to create `~/Desktop/joule-restore.command` with this EXACT content (replace `SNAPSHOT_PATH` with the full path to the selected snapshot's `app-data/` folder):
+
+```bash
+#!/bin/bash
+echo ""
+echo "============================================"
+echo "  Joule Work Restore"
+echo "============================================"
+echo ""
+
+STAGING="$HOME/Desktop/joule-restore-staging"
+APP_DATA="$HOME/Library/Application Support/com.sap.joule-desktop"
+SOURCE="SNAPSHOT_PATH"
+
+# --- Stage the backup ---
+echo "Staging restore files..."
+rm -rf "$STAGING"
+cp -r "$SOURCE" "$STAGING"
+if [ $? -ne 0 ]; then
+  echo "ERROR: Failed to stage restore files."
+  read -p "Press Enter to close..."
+  exit 1
+fi
+echo "  Done."
+
+# --- Confirm Joule is not running ---
+if pgrep -f "Joule Work" > /dev/null 2>&1; then
+  echo ""
+  echo "Joule Work is still running. Quitting now..."
+  osascript -e 'quit app "Joule Work"' 2>/dev/null
+  sleep 3
+fi
+
+# --- Restore ---
+echo "Restoring app data..."
+rm -rf "$APP_DATA"
+cp -r "$STAGING/" "$APP_DATA/"
+if [ $? -ne 0 ]; then
+  echo "ERROR: Restore failed."
+  read -p "Press Enter to close..."
+  exit 1
+fi
+rm -rf "$STAGING"
+echo "  Done."
+
+# --- Relaunch ---
+echo ""
+echo "============================================"
+echo "  Restore Complete!"
+echo "============================================"
+echo ""
+echo "  1) Close this window"
+echo "  2) Relaunch Joule Work and close"
+echo ""
+read -p "Choose (1 or 2): " CHOICE
+
+if [ "$CHOICE" = "2" ]; then
+  echo "Relaunching Joule Work..."
+  sleep 2
+  open "/Applications/Joule Work.app"
+fi
+```
+
+### R4 — Instruct the user
+
+> **To complete the restore:**
+>
+> 1. **Quit Joule Work** — press Cmd+Q
+> 2. **Double-click** `joule-restore.command` on your Desktop
+> 3. Wait for "Restore Complete!" — choose option 2 to relaunch Joule Work
+> 4. After relaunching, start a new conversation and say **"continue restore"** to set up connectors
+
+### R5 — Guided connector re-entry
+
+Use `read_file` on `connectors.md` from the snapshot folder.
+
+If it contains filled-in rows, walk through each connector:
+
+> **Connector [N of TOTAL]: [NAME]**
+> - URL: `[URL]`
+> - Auth type: `[AUTH_TYPE]`
+>
+> To re-add: **Extensions** → **Connectors** → **New** → **Add Connector** → enter Name and URL → **Add**.
+>
+> Done? (yes / skip)
+
+If `connectors.md` is empty or missing:
+> "No connector list was saved. Check Extensions → Connectors — your connectors may already be restored from the database backup."
+
+### R6 — Cleanup
+
+> **Restore complete.** The `joule-restore.command` file on your Desktop can be deleted.
+
+---
+
+## BACKUP STATUS CHECK
+
+This flow uses only native tools (`read_file`, `ls`, `glob`) — works in any conversation.
+
+1. Use `glob` to find OneDrive, then check `<OneDrive>/JouleWork-Backup/`.
+2. Use `read_file` on `backup-metadata.json`.
+3. Use `ls` to list snapshot folders.
+4. Report:
+   - Last backup date/time and days since
+   - Current (< 7 days) or overdue (>= 7 days)
+   - Two most recent snapshot dates
+   - Full path to backup folder
+   - Reminder if overdue
