@@ -1,14 +1,16 @@
 # Joule Work Backup & Restore
 
 **Platform:** macOS only
-**Version:** 2.1.1
+**Version:** 2.2.0
 **Author:** Jeremy Ma
 
 ---
 
 ## Overview
 
-This skill provides automated backup and restore for Joule Work desktop app data on macOS. It protects your chat history, custom skills, personal settings, and connector configurations by syncing them to a local OneDrive folder — giving you cloud-backed protection with zero manual effort.
+This skill provides guided backup and restore for Joule Work desktop app data on macOS. It protects your chat history, custom skills, personal settings, and connector configurations by copying them to a local OneDrive sync folder.
+
+The installable, self-contained skill package is in [`skills/joule-work-backup/`](../skills/joule-work-backup/).
 
 ## What Gets Backed Up
 
@@ -29,19 +31,15 @@ This skill provides automated backup and restore for Joule Work desktop app data
 
 ## Installation
 
-### Option A — Install from Joule Work
-1. Download the `.zip` from this repository
-2. Open Joule Work → **Extensions** → **Skills** → **New** → **Add Skill** → **Upload**
-3. Select the `.zip` file
+### Install manually
 
-### Option B — Install via chat
-1. Download the `.zip` from this repository
-2. In Joule Work, say: *"Install a skill"* and attach the `.zip` file
+1. Download [`joule-work-backup-2.2.0.zip`](./joule-work-backup-2.2.0.zip).
+2. In Joule Work, open **Extensions** → **Skills** → **New** → **Add Skill** → **Upload**.
+3. Select the ZIP. Keep the companion launcher, `scripts/`, and `assets/` together when installing.
 
-### Option C — Install from SAP Skill Library
-1. Open Joule Work → **Extensions** → **Discover Extensions** → **Skills**
-2. Search for "Joule Work Backup"
-3. Click **Add to Joule Work**
+### SAP Skills Library
+
+The repository includes a library-shaped package at [`skills/joule-work-backup/`](../skills/joule-work-backup/). It is prepared for library review; the skill will be available from the catalog only after maintainer approval.
 
 ## How It Works
 
@@ -66,8 +64,8 @@ OneDrive then syncs this to the cloud automatically — no additional configurat
 3. Checks last backup date — warns if overdue (7+ days)
 4. Uses `rsync` to copy app data, excluding runtime files
 5. Runs connector export script (carries forward `connectors.md` from previous backups)
-6. Writes `backup-metadata.json` with timestamp
-7. Shows summary with next due date
+6. Writes `backup-metadata.json` after the copy and connector export complete
+7. Shows summary with next due date; reports an error instead of success if a required step fails
 
 ### Restore
 
@@ -77,6 +75,8 @@ OneDrive then syncs this to the cloud automatically — no additional configurat
 4. Quit Joule Work → double-click the restore file
 5. Script auto-quits Joule if still running, restores data, and shows next steps
 6. Relaunch Joule Work — if connectors need re-auth, go to Extensions > Connectors > Reconnect
+
+The restore launcher rejects missing or empty snapshots, stages the selected snapshot before changing current app data, and attempts to roll back if copying fails. A successful restore replaces the current data; the previous copy is removed after success. Confirm the selected snapshot carefully.
 
 ## Runtime Output
 
@@ -134,6 +134,9 @@ The following are excluded from backups (runtime-only, regenerated on launch):
 | `scripts/export-connectors.py` | Connector list export with carry-forward logic |
 | `assets/backup-terminal-output.png` | Screenshot of backup execution |
 | `assets/restore-terminal-output.png` | Screenshot of restore execution |
+| `joule-work-backup-2.2.0.zip` | Versioned manual-install package |
+| `LICENSE` | Apache License 2.0 |
+| `../skills/joule-work-backup/` | Self-contained package for skills-library discovery |
 
 ## Troubleshooting
 
@@ -148,4 +151,4 @@ The following are excluded from backups (runtime-only, regenerated on launch):
 
 ## License
 
-Internal SAP use.
+Copyright 2026 Jeremy Ma. Licensed under the Apache License, Version 2.0. See [LICENSE](./LICENSE).

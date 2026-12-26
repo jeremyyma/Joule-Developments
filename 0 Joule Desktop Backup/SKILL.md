@@ -5,8 +5,9 @@ description: >-
 allowed-tools: execute ls read_file write_file glob get_current_time
 metadata:
   author: Jeremy Ma
-  version: 2.1.1
+  version: 2.2.0
   tags: backup restore macos onedrive data-protection disaster-recovery
+  license: Apache-2.0
 ---
 
 
@@ -52,6 +53,11 @@ Use `read_file` on `<backup-destination>/backup-metadata.json` (native tool).
 
 ### B4 — Direct user to run backup
 
+Use `glob` to locate `joule-backup.command` under the Joule Work skills directory:
+`/Users/<username>/Library/Application Support/com.sap.joule-desktop/skills/`.
+If no launcher is found, tell the user to reinstall the complete skill package; do not
+claim the backup has started.
+
 Tell the user:
 > **Double-click `joule-backup.command` in Finder** to run the backup:
 > ```
@@ -68,7 +74,11 @@ When the user returns, use `read_file` on `backup-metadata.json` and `ls` on the
 
 ## RESTORE FLOW
 
-> **Warning:** Restoring overwrites your current Joule Work data. This cannot be undone.
+> **Warning:** A successful restore replaces your current Joule Work data, and this
+> skill removes the previous data after the restored snapshot is copied successfully.
+> The launcher stages the snapshot first and attempts to roll back the previous data
+> if copying the snapshot fails. Do not proceed unless you have selected the intended
+> snapshot and typed `CONFIRM`.
 
 ### R1 — Locate backups
 
@@ -89,26 +99,44 @@ Do NOT proceed without `CONFIRM`.
 
 ### R3 — Generate the restore launcher
 
-Use `write_file` to create `~/Desktop/joule-restore.command` with this EXACT content (replace `SNAPSHOT_PATH` with the full path to the selected snapshot's `app-data/` folder):
+Use `write_file` to create `~/Desktop/joule-restore.command` with this content (replace `SNAPSHOT_PATH` with the selected snapshot's full `app-data/` path, encoded as a shell-safe single-quoted string. For paths containing a single quote, escape it using the standard `'\''` shell sequence. Never insert an unquoted path into executable shell code):
 
 ```bash
 #!/bin/bash
+set -u
 echo ""
 echo "============================================"
 echo "  Joule Work Restore"
 echo "============================================"
 echo ""
 
-STAGING="$HOME/Desktop/joule-restore-staging"
+APP_DATA_PARENT="$HOME/Library/Application Support"
 APP_DATA="$HOME/Library/Application Support/com.sap.joule-desktop"
-SOURCE="SNAPSHOT_PATH"
+SOURCE='SNAPSHOT_PATH'
 
-# --- Stage the backup ---
+if [ ! -d "$SOURCE" ] || [ -z "$(find "$SOURCE" -mindepth 1 -print -quit 2>/dev/null)" ]; then
+  echo "ERROR: Backup snapshot is missing or empty: $SOURCE"
+  read -p "Press Enter to close..."
+  exit 1
+fi
+
+# --- Stage and verify the backup before touching current data ---
 echo "Staging restore files..."
-rm -rf "$STAGING"
-cp -r "$SOURCE" "$STAGING"
-if [ $? -ne 0 ]; then
-  echo "ERROR: Failed to stage restore files."
+mkdir -p "$APP_DATA_PARENT"
+STAGING="$(mktemp -d "$APP_DATA_PARENT/.joule-restore.XXXXXX")" || {
+  echo "ERROR: Could not create a staging directory."
+  read -p "Press Enter to close..."
+  exit 1
+}
+if ! mkdir "$STAGING/new-data"; then
+  echo "ERROR: Could not prepare the staging directory. Current Joule Work data was not changed."
+  rm -rf "$STAGING"
+  read -p "Press Enter to close..."
+  exit 1
+fi
+if ! cp -R "$SOURCE/." "$STAGING/new-data/"; then
+  echo "ERROR: Failed to stage the backup. Current Joule Work data was not changed."
+  rm -rf "$STAGING"
   read -p "Press Enter to close..."
   exit 1
 fi
@@ -122,15 +150,38 @@ if pgrep -f "Joule Work" > /dev/null 2>&1; then
   sleep 3
 fi
 
-# --- Restore ---
+# --- Preserve current data until the staged restore succeeds ---
+HAD_CURRENT_DATA=false
+if [ -e "$APP_DATA" ]; then
+  if ! mv "$APP_DATA" "$STAGING/original-data"; then
+    echo "ERROR: Could not move current app data aside. Nothing was restored."
+    rm -rf "$STAGING"
+    read -p "Press Enter to close..."
+    exit 1
+  fi
+  HAD_CURRENT_DATA=true
+fi
+
 echo "Restoring app data..."
-rm -rf "$APP_DATA"
-cp -r "$STAGING/" "$APP_DATA/"
-if [ $? -ne 0 ]; then
-  echo "ERROR: Restore failed."
+if ! mkdir "$APP_DATA" || ! cp -R "$STAGING/new-data/." "$APP_DATA/"; then
+  echo "ERROR: Restore failed. Attempting to put the previous app data back."
+  rm -rf "$APP_DATA"
+  if [ "$HAD_CURRENT_DATA" = true ]; then
+    if mv "$STAGING/original-data" "$APP_DATA"; then
+      echo "Previous app data was restored."
+    else
+      echo "ERROR: Automatic rollback failed."
+      echo "Your previous app data is preserved at: $STAGING/original-data"
+      read -p "Press Enter to close..."
+      exit 1
+    fi
+  fi
+  rm -rf "$STAGING"
   read -p "Press Enter to close..."
   exit 1
 fi
+
+# A successful restore intentionally replaces the previous app data.
 rm -rf "$STAGING"
 echo "  Done."
 

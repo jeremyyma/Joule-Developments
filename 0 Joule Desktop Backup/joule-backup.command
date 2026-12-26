@@ -1,12 +1,15 @@
 #!/bin/bash
+set -Ee
+trap 'status=$?; echo; echo "ERROR: Backup failed (exit $status)."; read -p "Press Enter to close..."; exit "$status"' ERR
+
 # ============================================================
 # Joule Work Backup — macOS + OneDrive
 # Double-click this file in Finder to run a backup.
-# v2.1.1
+# v2.2.0
 # ============================================================
 
 APP_DATA="$HOME/Library/Application Support/com.sap.joule-desktop"
-SKILL_DIR="$HOME/Library/Application Support/com.sap.joule-desktop/skills/a9d40211-e144-4a20-8df8-2faab5ccfab4"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 echo ""
 echo "============================================"
@@ -51,15 +54,24 @@ else
   BACKUP_ROOT="$DEFAULT_BACKUP"
 fi
 
-TIMESTAMP=$(date +"%Y-%m-%d_%H%M%S")
+BASE_TIMESTAMP=$(date +"%Y-%m-%d_%H%M%S")
+TIMESTAMP="$BASE_TIMESTAMP"
+COUNTER=1
+while [ -e "$BACKUP_ROOT/$TIMESTAMP" ]; do
+  printf -v SUFFIX '%06d' "$COUNTER"
+  TIMESTAMP="${BASE_TIMESTAMP}_${SUFFIX}"
+  COUNTER=$((COUNTER + 1))
+done
 SNAPSHOT="$BACKUP_ROOT/$TIMESTAMP"
 METADATA="$BACKUP_ROOT/backup-metadata.json"
 
 # --- Check last backup ---
 if [ -f "$METADATA" ]; then
-  python3 -c "
+  python3 - "$METADATA" <<'PY' || echo "  Could not read metadata."
 import json, datetime
-with open('$METADATA') as f:
+import sys
+
+with open(sys.argv[1]) as f:
     data = json.load(f)
 last = data.get('last_backup', '')
 if last:
@@ -70,7 +82,7 @@ if last:
         print('  WARNING: Backup is overdue (7+ days).')
     else:
         print('  Status: Current')
-" 2>/dev/null || echo "  Could not read metadata."
+PY
 else
   echo "  No previous backup found — this is your first backup."
 fi
@@ -103,8 +115,8 @@ echo "  Done."
 
 # --- Export connectors ---
 echo "Exporting connector list..."
-if [ -f "$SKILL_DIR/scripts/export-connectors.py" ]; then
-  python3 "$SKILL_DIR/scripts/export-connectors.py" "$SNAPSHOT" "$BACKUP_ROOT"
+if [ -f "$SCRIPT_DIR/scripts/export-connectors.py" ]; then
+  python3 "$SCRIPT_DIR/scripts/export-connectors.py" "$SNAPSHOT" "$BACKUP_ROOT"
 else
   echo "  Connector export script not found. Skipping."
   echo "  (Full backup still contains all connector data.)"
@@ -112,17 +124,20 @@ fi
 
 # --- Write metadata ---
 echo "Writing backup metadata..."
-python3 -c "
+python3 - "$METADATA" "$TIMESTAMP" "$APP_DATA" <<'PY'
 import json, datetime
+import sys
+
+metadata_path, timestamp, app_data = sys.argv[1:]
 metadata = {
     'last_backup': datetime.datetime.now().isoformat(),
-    'latest_snapshot': '$TIMESTAMP',
-    'app_data_source': '$APP_DATA'
+    'latest_snapshot': timestamp,
+    'app_data_source': app_data
 }
-with open('$METADATA', 'w') as f:
+with open(metadata_path, 'w') as f:
     json.dump(metadata, f, indent=2)
 print('  Done.')
-"
+PY
 
 # --- Summary ---
 NEXT_DUE=$(python3 -c "import datetime; print((datetime.datetime.now() + datetime.timedelta(days=7)).strftime('%Y-%m-%d'))" 2>/dev/null)
