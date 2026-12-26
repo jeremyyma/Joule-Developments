@@ -80,16 +80,32 @@ The restore launcher rejects missing or empty snapshots, stages the selected sna
 
 ## Runtime Output
 
-The screenshots below show the terminal output produced by the backup and restore workflows.
+Screenshots are shown at 38% width; click any image to open the full-size version.
+
+### Triggering from Joule Work
+
+<a href="assets/Joule%20Work%20Backup%20Command.jpg"><img src="assets/Joule%20Work%20Backup%20Command.jpg" width="38%" alt="Joule Work backup command"></a>
+
+*Backup command triggered from a Joule Work conversation.*
+
+<a href="assets/Joule%20Work%20Backup%20Records.jpg"><img src="assets/Joule%20Work%20Backup%20Records.jpg" width="38%" alt="Joule Work backup records"></a>
+
+*Backup records (last backup status) reported back in Joule Work.*
+
+<a href="assets/Joule%20Work%20Restore%20Command.jpg"><img src="assets/Joule%20Work%20Restore%20Command.jpg" width="38%" alt="Joule Work restore command"></a>
+
+*Restore command triggered from a Joule Work conversation.*
 
 ### Backup
 
-![Backup runtime output](assets/backup-terminal-output.png)
+<a href="assets/backup-terminal-output.png"><img src="assets/backup-terminal-output.png" width="38%" alt="Backup runtime output"></a>
+
 *Shows OneDrive detection, last backup status, the `rsync` copy, connector carry-forward, and completion summary.*
 
 ### Restore
 
-![Restore runtime output](assets/restore-terminal-output.png)
+<a href="assets/restore-terminal-output.png"><img src="assets/restore-terminal-output.png" width="38%" alt="Restore runtime output"></a>
+
 *Shows app data replacement, completion confirmation, and next steps for reconnecting connectors.*
 
 ### Status Check
